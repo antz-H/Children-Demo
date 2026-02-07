@@ -1,0 +1,205 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <title>电线里的电流演示</title>
+    <style>
+        body {
+            margin: 0;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            height: 100vh;
+            background-color: #2c3e50;
+            font-family: sans-serif;
+        }
+
+        /* 房间容器 */
+        #room {
+            position: relative;
+            width: 700px;
+            height: 450px;
+            background-color: #000; /* 初始漆黑 */
+            border: 10px solid #333;
+            border-radius: 15px;
+            transition: background-color 0.6s;
+            overflow: hidden;
+        }
+
+        #room.light-on {
+            background-color: #fffde7; /* 灯亮后的房间 */
+        }
+
+        /* 灯泡 */
+        #bulb {
+            position: absolute;
+            top: 20px;
+            left: 50%;
+            transform: translateX(-50%);
+            width: 60px;
+            height: 80px;
+            background: #444;
+            border-radius: 50% 50% 45% 45%;
+            z-index: 10;
+            border: 2px solid #222;
+        }
+
+        #bulb.glowing {
+            background: #fff;
+            box-shadow: 0 0 100px 30px #ffeb3b;
+        }
+
+        /* 电线 */
+        .wire-frame {
+            position: absolute;
+            top: 56px;
+            left: 100px;
+            right: 100px;
+            bottom: 100px;
+            border: 8px solid #333; /* 深色电线 */
+            border-radius: 5px;
+            z-index: 1;
+        }
+
+        /* 电流粒子 */
+        .dot {
+            position: absolute;
+            width: 12px;
+            height: 12px;
+            background: #00fbff;
+            border-radius: 50%;
+            box-shadow: 0 0 10px #00fbff;
+            z-index: 5;
+            display: none;
+        }
+
+        /* 控制按钮 */
+        .controls {
+            margin-top: 30px;
+            text-align: center;
+        }
+
+        #switch-btn {
+            padding: 15px 50px;
+            font-size: 24px;
+            font-weight: bold;
+            cursor: pointer;
+            border-radius: 10px;
+            border: none;
+            background: #e74c3c;
+            color: white;
+            box-shadow: 0 6px #c0392b;
+        }
+
+        #switch-btn.active {
+            background: #2ecc71;
+            box-shadow: 0 6px #27ae60;
+            transform: translateY(2px);
+        }
+
+        .hint {
+            color: white;
+            margin-top: 15px;
+            font-size: 18px;
+        }
+    </style>
+</head>
+<body>
+
+    <div id="room">
+        <div id="bulb"></div>
+        <div class="wire-frame"></div>
+        <div id="dot-container"></div>
+    </div>
+
+    <div class="controls">
+        <button id="switch-btn">打开开关</button>
+        <p class="hint">按下开关，看电流如何在整根电线里流动！</p>
+    </div>
+
+    <script>
+        const btn = document.getElementById('switch-btn');
+        const room = document.getElementById('room');
+        const bulb = document.getElementById('bulb');
+        const container = document.getElementById('dot-container');
+
+        let isOn = false;
+        const dots = [];
+        const dotCount = 30; // 粒子数量，足够填满四条边
+
+        // 矩形路径坐标 (基于 room 容器)
+        const rect = {
+            left: 100,
+            top: 56,
+            right: 600,
+            bottom: 350
+        };
+
+        const width = rect.right - rect.left;
+        const height = rect.bottom - rect.top;
+        const totalLength = (width + height) * 2;
+
+        // 初始化粒子：让它们均匀分布在总长度上
+        function initDots() {
+            for (let i = 0; i < dotCount; i++) {
+                const el = document.createElement('div');
+                el.className = 'dot';
+                container.appendChild(el);
+                dots.push({
+                    el: el,
+                    // 每个粒子的初始位置：总长度 / 数量 * 索引
+                    distance: (totalLength / dotCount) * i
+                });
+            }
+        }
+
+        // 根据走过的距离计算在矩形上的坐标
+        function getXY(d) {
+            d = d % totalLength;
+            if (d < width) { // 顶边 (左 -> 右)
+                return { x: rect.left + d, y: rect.top };
+            } else if (d < width + height) { // 右边 (上 -> 下)
+                return { x: rect.right, y: rect.top + (d - width) };
+            } else if (d < width * 2 + height) { // 底边 (右 -> 左)
+                return { x: rect.right - (d - width - height), y: rect.bottom };
+            } else { // 左边 (下 -> 上)
+                return { x: rect.left, y: rect.bottom - (d - width * 2 - height) };
+            }
+        }
+
+        function update() {
+            if (isOn) {
+                dots.forEach(dot => {
+                    dot.distance += 1.2; // 控制流动速度
+                    const pos = getXY(dot.distance);
+                    dot.el.style.display = 'block';
+                    dot.el.style.left = (pos.x - 6) + 'px'; // 减去半径使圆心对齐
+                    dot.el.style.top = (pos.y - 6) + 'px';
+                });
+            } else {
+                dots.forEach(dot => dot.el.style.display = 'none');
+            }
+            requestAnimationFrame(update);
+        }
+
+        btn.onclick = () => {
+            isOn = !isOn;
+            if (isOn) {
+                btn.innerText = "关闭开关";
+                btn.classList.add('active');
+                room.classList.add('light-on');
+                bulb.classList.add('glowing');
+            } else {
+                btn.innerText = "打开开关";
+                btn.classList.remove('active');
+                room.classList.remove('light-on');
+                bulb.classList.remove('glowing');
+            }
+        };
+
+        initDots();
+        update();
+    </script>
+</body>
+</html>
